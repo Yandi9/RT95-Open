@@ -1,0 +1,46 @@
+name: Build
+
+on:
+  push:
+    branches: [main]
+    paths: ["flasher/**", ".github/workflows/build.yml"]
+  pull_request:
+    paths: ["flasher/**"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    defaults:
+      run:
+        working-directory: flasher
+        shell: bash
+    env:
+      TARGET: x86_64-pc-windows-gnu
+      WINDRES: windres
+      RUSTFLAGS: -C target-feature=+crt-static -C link-arg=-static
+    steps:
+      - uses: actions/checkout@v4
+      - name: Rust for Windows with MinGW
+        run: |
+          rustup toolchain install stable --profile minimal --target $TARGET
+          rustup default stable
+          rustc --version
+          windres --version | head -1
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: flasher
+      - name: Test what needs no Retevis files
+        run: cargo test --locked --lib --bins --target $TARGET
+      - name: Build
+        run: cargo build --locked --release --target $TARGET
+      - name: SHA-256
+        run: sha256sum target/$TARGET/release/RT95-Flasher.exe | tee -a "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: RT95-Flasher
+          path: flasher/target/x86_64-pc-windows-gnu/release/RT95-Flasher.exe
+          if-no-files-found: error

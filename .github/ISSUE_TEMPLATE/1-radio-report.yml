@@ -1,0 +1,39 @@
+name: Report from a radio
+description: You flashed it. How did it go? Good news helps as much as bad news.
+title: "Report: "
+labels: ["report"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thank you. Please leave out your callsign, your full serial number and your channel file.
+  - type: input
+    id: serial
+    attributes:
+      label: First four digits of the serial number
+      placeholder: "2310"
+    validations: { required: true }
+  - type: input
+    id: version
+    attributes:
+      label: Version of the firmware
+      description: It is shown at the end of the start-up animation.
+      placeholder: "0.7"
+    validations: { required: true }
+  - type: checkboxes
+    id: works
+    attributes:
+      label: What works?
+      options:
+        - label: It starts, and the animation plays to the end
+        - label: Receiving sounds normal
+        - label: My channels are all there
+        - label: Spectrum and waterfall show real signals
+        - label: The search finds the right tone
+        - label: The sounds come out of the speaker
+        - label: Transmitting, checked for frequency and power on a dummy load
+  - type: textarea
+    id: notes
+    attributes:
+      label: Anything else?
+      description: What surprised you, what you measured, what you would change.

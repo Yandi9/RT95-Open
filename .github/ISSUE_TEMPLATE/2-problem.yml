@@ -1,0 +1,39 @@
+name: Something is wrong
+description: The app or the radio does not do what it should
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        **Radio dark or frozen?** Put it in update mode again and write the stock firmware with the app. See [If something goes wrong](https://github.com/Yandi9/RT95-Open/blob/main/docs/guide.md#if-something-goes-wrong).
+
+        Please leave out your callsign, your full serial number and your channel file. In screenshots, cover file paths: they can have your Windows user name in them.
+  - type: dropdown
+    id: where
+    attributes:
+      label: Where is the problem?
+      options: [The app on the computer, The radio, The CHIRP module, The guide]
+    validations: { required: true }
+  - type: input
+    id: versions
+    attributes:
+      label: Versions
+      description: Of the app (top left) and of the firmware
+      placeholder: App 1.2.0, firmware 0.7
+    validations: { required: true }
+  - type: input
+    id: serial
+    attributes:
+      label: First four digits of the serial number
+    validations: { required: true }
+  - type: textarea
+    id: what
+    attributes:
+      label: What did you do, what happened, and what did you expect?
+    validations: { required: true }
+  - type: textarea
+    id: log
+    attributes:
+      label: The end of the app's log
+      description: "In Explorer, open %LOCALAPPDATA%\\RT95-Flasher and look for log.txt"
+      render: text

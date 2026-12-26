@@ -1,0 +1,10 @@
+* text=auto eol=lf
+*.bin binary
+*.lzma binary
+*.ttf binary
+*.png binary
+*.gif binary
+*.ico binary
+flasher/THIRD-PARTY-LICENCES.txt linguist-generated -diff
+flasher/assets/*.json linguist-generated -diff
+firmware/fw/fonts.h linguist-generated

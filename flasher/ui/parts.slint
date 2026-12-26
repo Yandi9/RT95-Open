@@ -1,0 +1,414 @@
+import { C, F } from "theme.slint";
+
+export component Say inherits Text {
+    color: C.ink;
+    font-family: F.text;
+    font-size: 15px;
+    wrap: word-wrap;
+    line-height-factor: 1.25;
+}
+
+// Small and bold, over a value or a list.
+export component Label inherits Text {
+    color: C.ink;
+    font-family: F.text;
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: 0.2px;
+    overflow: elide;
+}
+
+export component Hair inherits Rectangle {
+    height: 1px;
+    background: C.ink.with-alpha(0.55);
+}
+
+// Seen when the keyboard is used: a line around the thing that Enter or Space will press.
+component Ring inherits Rectangle {
+    in property <length> gap: 3px;
+    Rectangle {
+        x: -root.gap;
+        y: -root.gap;
+        width: parent.width + 2 * root.gap;
+        height: parent.height + 2 * root.gap;
+        border-width: 2px;
+        border-color: C.ink;
+    }
+}
+
+export component Btn inherits Rectangle {
+    in property <string> label;
+    in property <bool> main: false;
+    in property <bool> quiet: false;
+    in property <bool> on: true;
+    in property <length> pad: 20px;
+    // A longer label is cut off.
+    in property <length> limit: 1000px;
+    callback go();
+    height: 44px;
+    min-width: root.quiet ? t.preferred-width + 8px : min(root.limit, max(96px, t.preferred-width + 2 * root.pad));
+    preferred-width: self.min-width;
+    horizontal-stretch: 0;
+    background: root.quiet ? transparent
+        : !root.on ? C.tint2
+        : root.main ? (a.pressed ? black : a.has-hover ? C.ink.brighter(35%) : C.ink)
+        : a.pressed ? C.tint3 : a.has-hover ? C.pale : C.sheet;
+    border-width: root.quiet || (root.main && root.on) ? 0px : 1px;
+    border-color: root.on ? C.ink : C.off;
+    accessible-role: button;
+    accessible-label: root.label;
+    accessible-enabled: root.on;
+    accessible-action-default => { if root.on { root.go(); } }
+    if f.has-focus: Ring { }
+    t := Text {
+        width: parent.width - (root.quiet ? 0px : 16px);
+        text: root.label;
+        color: !root.on ? C.soft : root.main ? C.pale : C.ink;
+        font-family: F.text;
+        font-size: root.quiet ? 14px : 15px;
+        font-weight: root.quiet ? 400 : 700;
+        horizontal-alignment: center;
+        vertical-alignment: center;
+        overflow: elide;
+    }
+    if root.quiet: Rectangle {
+        y: parent.height / 2 + 10px;
+        x: 4px;
+        width: parent.width - 8px;
+        height: a.has-hover ? 2px : 1px;
+        background: root.on ? C.ink : C.off;
+    }
+    f := FocusScope {
+        enabled: root.on;
+        key-pressed(e) => {
+            if e.text == Key.Return || e.text == Key.Space { root.go(); return accept; }
+            reject
+        }
+    }
+    a := TouchArea {
+        enabled: root.on;
+        mouse-cursor: pointer;
+        clicked => { root.go(); }
+    }
+}
+
+// The small square at the right end of a row: full when it is the chosen one.
+component Mark inherits Rectangle {
+    in property <bool> full;
+    in property <color> tint: C.ink;
+    width: 10px;
+    height: 10px;
+    background: root.full ? root.tint : transparent;
+    border-width: 1px;
+    border-color: root.tint;
+}
+
+// Something the user has to look at and say yes to.
+export component Agree inherits Rectangle {
+    in property <string> name;
+    in property <string> about;
+    in property <bool> full;
+    callback flip();
+    min-height: l.min-height;
+    vertical-stretch: 0;
+    background: a.has-hover ? C.tint1 : transparent;
+    accessible-role: checkbox;
+    accessible-label: root.name;
+    accessible-description: root.about;
+    accessible-checkable: true;
+    accessible-checked: root.full;
+    accessible-action-default => { root.flip(); }
+    l := HorizontalLayout {
+        padding-left: 12px;
+        padding-right: 14px;
+        spacing: 14px;
+        VerticalLayout {
+            padding-top: 11px;
+            alignment: start;
+            Rectangle {
+                width: 20px;
+                height: 20px;
+                border-width: 2px;
+                border-color: C.ink;
+                background: root.full ? C.yellow : C.pale;
+                if root.full: Path {
+                    width: 12px;
+                    height: 9px;
+                    stroke: C.ink;
+                    stroke-width: 2.5px;
+                    commands: "M 0 4 L 4 8 L 12 0";
+                }
+            }
+        }
+        VerticalLayout {
+            alignment: center;
+            padding-top: 9px;
+            padding-bottom: 10px;
+            spacing: 2px;
+            Text { text: root.name; color: C.ink; font-family: F.text; font-size: 15px; font-weight: 700; wrap: word-wrap; }
+            Say { text: root.about; color: C.soft; font-size: 13px; }
+        }
+    }
+    if f.has-focus: Ring { }
+    f := FocusScope {
+        key-pressed(e) => {
+            if e.text == Key.Return || e.text == Key.Space { root.flip(); return accept; }
+            reject
+        }
+    }
+    a := TouchArea { mouse-cursor: pointer; clicked => { root.flip(); } }
+}
+
+// A big numbered answer. Each is a stop for the Tab key and has to be pressed on purpose.
+export component Pick inherits Rectangle {
+    in property <string> n;
+    in property <string> name;
+    in property <string> about;
+    in property <bool> chosen;
+    in property <bool> on: true;
+    in property <bool> last;
+    callback pick();
+    min-height: max(root.about == "" ? 42px : 62px, l.min-height);
+    vertical-stretch: 0;
+    background: root.chosen ? C.ink : a.has-hover && root.on ? C.tint1 : transparent;
+    accessible-role: radio-button;
+    accessible-label: root.name;
+    accessible-description: root.about;
+    accessible-checkable: true;
+    accessible-checked: root.chosen;
+    accessible-enabled: root.on;
+    accessible-action-default => { if root.on { root.pick(); } }
+    if !root.last && !root.chosen: Hair { y: parent.height - 1px; }
+    l := HorizontalLayout {
+        padding-left: 12px;
+        padding-right: 14px;
+        spacing: 14px;
+        VerticalLayout {
+            alignment: root.about == "" ? center : start;
+            padding-top: root.about == "" ? 0px : 10px;
+            Label { text: root.n + "."; width: 26px; font-size: 15px; color: root.chosen ? C.pale : C.ink; }
+        }
+        VerticalLayout {
+            alignment: center;
+            padding-top: 9px;
+            padding-bottom: 10px;
+            spacing: 2px;
+            Text { text: root.name; color: root.chosen ? C.pale : C.ink; font-family: F.text; font-size: 16px; font-weight: 700; overflow: elide; }
+            if root.about != "": Say { text: root.about; color: root.chosen ? C.tint1 : C.soft; font-size: 14px; }
+        }
+        VerticalLayout {
+            alignment: center;
+            Mark { full: root.chosen; tint: root.chosen ? C.pale : C.ink; }
+        }
+    }
+    if f.has-focus: Ring { }
+    f := FocusScope {
+        enabled: root.on;
+        key-pressed(e) => {
+            if e.text == Key.Return || e.text == Key.Space { root.pick(); return accept; }
+            reject
+        }
+    }
+    a := TouchArea {
+        enabled: root.on;
+        mouse-cursor: pointer;
+        clicked => { root.pick(); }
+    }
+}
+
+export struct Choice { name: string, on: bool }
+
+component Opt inherits Rectangle {
+    in property <string> n;
+    in property <string> name;
+    in property <bool> chosen;
+    in property <bool> on: true;
+    in property <bool> tab;
+    in property <bool> grab;
+    in property <bool> middle;
+    callback pick();
+    callback move(int);
+    callback focused();
+    background: root.chosen ? C.ink : a.has-hover && root.on ? C.tint3 : transparent;
+    accessible-role: radio-button;
+    accessible-label: root.name;
+    accessible-checkable: true;
+    accessible-checked: root.chosen;
+    accessible-enabled: root.on;
+    accessible-action-default => { if root.on { root.pick(); } }
+    changed grab => { if root.grab { f.focus(); root.focused(); } }
+    if !root.middle: HorizontalLayout {
+        padding-left: 8px;
+        padding-right: 9px;
+        spacing: 6px;
+        Label { text: root.n; width: 24px; vertical-alignment: center; color: root.chosen ? C.pale : root.on ? C.soft : C.off; }
+        Text { text: root.name; color: root.chosen ? C.pale : root.on ? C.ink : C.off; font-family: F.text; font-size: 14px; overflow: elide; vertical-alignment: center; horizontal-stretch: 1; }
+        VerticalLayout {
+            alignment: center;
+            Mark { width: 8px; height: 8px; full: root.chosen; visible: root.on; tint: root.chosen ? C.pale : C.ink; }
+        }
+    }
+    if root.middle: Text { text: root.name; color: root.chosen ? C.pale : C.ink; font-family: F.text; font-size: 14px; font-weight: root.chosen ? 700 : 400; vertical-alignment: center; horizontal-alignment: center; }
+    if f.has-focus: Ring { }
+    f := FocusScope {
+        enabled: root.on;
+        focus-on-tab-navigation: root.tab;
+        key-pressed(e) => {
+            if e.text == Key.Return || e.text == Key.Space { root.pick(); return accept; }
+            if e.text == Key.DownArrow || e.text == Key.RightArrow { root.move(1); return accept; }
+            if e.text == Key.UpArrow || e.text == Key.LeftArrow { root.move(-1); return accept; }
+            reject
+        }
+    }
+    a := TouchArea {
+        enabled: root.on;
+        mouse-cursor: pointer;
+        clicked => { root.pick(); }
+    }
+}
+
+// A list with one chosen row. Tab goes to the chosen one, the arrow keys move the choice.
+export component Options inherits Rectangle {
+    in property <[Choice]> rows;
+    in property <int> current;
+    in property <string> label;
+    in property <length> tall: 28px;
+    callback pick(int);
+    property <int> want: -1;
+    vertical-stretch: 0;
+    height: root.rows.length * root.tall;
+    accessible-role: radio-group;
+    accessible-label: root.label;
+    function step(from: int, by: int) {
+        if from + by >= 0 && from + by < root.rows.length {
+            if root.rows[from + by].on { root.want = from + by; root.pick(from + by); }
+            else if from + 2 * by >= 0 && from + 2 * by < root.rows.length { root.want = from + 2 * by; root.pick(from + 2 * by); }
+        }
+    }
+    for r[i] in root.rows: Rectangle {
+        y: i * root.tall;
+        width: root.width;
+        height: root.tall;
+        Hair { y: parent.height - 1px; background: C.ink.with-alpha(0.28); visible: i + 1 < root.rows.length; }
+        Opt {
+            n: (i < 9 ? "0" : "") + (i + 1) + ".";
+            name: r.name;
+            on: r.on;
+            chosen: root.current == i;
+            tab: root.current == i;
+            grab: root.want == i;
+            focused => { root.want = -1; }
+            pick => { root.pick(i); }
+            move(by) => { root.step(i, by); }
+        }
+    }
+}
+
+// A few short choices beside each other.
+export component Cells inherits Rectangle {
+    in property <[string]> names;
+    in property <int> current;
+    in property <string> label;
+    in property <length> cell: 44px;
+    callback pick(int);
+    property <int> want: -1;
+    width: root.names.length * root.cell;
+    height: 32px;
+    border-width: 1px;
+    border-color: C.ink;
+    accessible-role: radio-group;
+    accessible-label: root.label;
+    for n[i] in root.names: Rectangle {
+        x: i * root.cell;
+        width: root.cell;
+        height: root.height;
+        Rectangle { x: 0px; width: 1px; background: C.ink; visible: i > 0; }
+        Opt {
+            middle: true;
+            name: n;
+            chosen: root.current == i;
+            tab: root.current == i || (root.current < 0 && i == 0);
+            grab: root.want == i;
+            focused => { root.want = -1; }
+            pick => { root.pick(i); }
+            move(by) => { if i + by >= 0 && i + by < root.names.length { root.want = i + by; root.pick(i + by); } }
+        }
+    }
+}
+
+// Something to know: a word in bold, then the sentence. Red only when it has to stop here.
+export component Note inherits Rectangle {
+    in property <string> tag;
+    in property <string> text;
+    in property <bool> bad;
+    vertical-stretch: 0;
+    background: root.bad ? C.pale : C.tint1;
+    accessible-role: AccessibleRole.text;
+    accessible-label: root.tag + ": " + root.text;
+    Rectangle { x: 0px; width: 6px; background: root.bad ? C.red : C.ink; }
+    HorizontalLayout {
+        padding: 10px;
+        padding-left: 18px;
+        padding-right: 14px;
+        spacing: 12px;
+        Label { text: root.tag; width: 66px; font-size: 14px; line-height-factor: 1.25; color: root.bad ? C.red : C.ink; overflow: clip; }
+        Say { text: root.text; font-size: 14px; }
+    }
+}
+
+export component Step inherits HorizontalLayout {
+    in property <string> n;
+    in property <string> text;
+    spacing: 14px;
+    padding-left: 12px;
+    vertical-stretch: 0;
+    Label { text: root.n + "."; width: 26px; font-size: 15px; line-height-factor: 1.25; }
+    Say { text: root.text; }
+}
+
+// One page: a big word, a thick line, what it is about, and then the page itself.
+export component Page inherits VerticalLayout {
+    in property <string> title;
+    in property <string> sub;
+    in property <bool> rule: true;
+    spacing: 0px;
+    Text {
+        height: 58px;
+        text: root.title;
+        color: C.ink;
+        font-family: F.head;
+        font-size: 58px;
+        font-weight: 500;
+        vertical-alignment: center;
+        letter-spacing: -0.5px;
+        accessible-role: text;
+        accessible-label: root.title + ". " + root.sub;
+    }
+    Rectangle { height: 10px; }
+    if root.rule: Rectangle { height: 8px; background: C.ink; }
+    if root.rule: Text {
+        height: 40px;
+        text: root.sub;
+        color: C.ink;
+        font-family: F.head;
+        font-size: 22px;
+        font-weight: 500;
+        vertical-alignment: center;
+        overflow: elide;
+    }
+    @children
+}
+
+// On the yellow strip: a part of the look, and what was picked for it.
+export component Picked inherits VerticalLayout {
+    in property <string> part;
+    in property <string> picture;
+    in property <string> sound;
+    y: 12px;
+    alignment: start;
+    Label { text: root.part; }
+    Rectangle { height: 5px; }
+    Text { text: root.picture; color: C.ink; font-family: F.text; font-size: 15px; font-weight: 700; overflow: elide; }
+    Rectangle { height: 2px; }
+    if root.sound != "": Text { text: "Sound: " + root.sound; color: C.ink; font-family: F.text; font-size: 13px; overflow: elide; }
+}

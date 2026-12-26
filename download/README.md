@@ -1,0 +1,22 @@
+# Download
+
+| File | For |
+|---|---|
+| **[RT95-Flasher.exe](../../../raw/main/download/RT95-Flasher.exe)** | The Windows app. It has the firmware and all animations inside, and it is all you need. |
+| [rt95-open-0.7.0.patch.json](../../../raw/main/download/rt95-open-0.7.0.patch.json) | Only the firmware patch, for people who use another flasher that reads this format. Right-click it and choose **Save link as**. |
+| [rt95_open.py](../../../raw/main/firmware/chirp/rt95_open.py) | Optional: the module for CHIRP, for zones, long names and colors. Right-click it and choose **Save link as**. |
+
+Read [Is my radio supported?](../docs/guide.md#is-my-radio-supported) before you use them. **Never on a radio with a serial number below 2101.**
+
+## Check your file
+
+Open PowerShell in your download folder, run the line below, and compare it with the list.
+
+    Get-FileHash RT95-Flasher.exe
+
+```
+a9b614169274e5cce3ea69fd8ad8c2a555c8e81ff884b070c08e717f531172a3  RT95-Flasher.exe
+2e3d5214e4e6c8a0b759c32b7352bd30599a35e6bd71c28c18249921d45348e7  rt95-open-0.7.0.patch.json
+```
+
+The app is version 1.2.0 with RT95-Open 0.7.0. It is not signed, so Windows may ask before it starts it: **More info > Run anyway**. By downloading you accept the [licence](../LICENSE) and the [disclaimer](../DISCLAIMER.md).

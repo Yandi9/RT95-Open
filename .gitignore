@@ -1,0 +1,19 @@
+# Builds
+target/
+build/
+__pycache__/
+*.pyc
+
+# Retevis's firmware and radio files never belong in here
+*.CDD
+*.cdd
+*.CDI
+*.cdi
+*.spi
+*.img
+*.zip
+RT95_stock*
+
+# Local files of the app
+choices.json
+log.txt

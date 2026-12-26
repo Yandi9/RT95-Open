@@ -1,0 +1,13 @@
+name: Idea
+description: Something the radio or the app could do
+labels: ["idea"]
+body:
+  - type: textarea
+    id: idea
+    attributes:
+      label: What should it do, and when would you use it?
+    validations: { required: true }
+  - type: markdown
+    attributes:
+      value: |
+        What the hardware can and can't do is in the [hardware notes](https://github.com/Yandi9/RT95-Open/blob/main/docs/hardware.md). DMR, AM aircraft reception and true dual receive are not possible: the parts are not in the radio.

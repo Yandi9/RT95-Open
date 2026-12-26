@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Guide
+    url: https://github.com/Yandi9/RT95-Open/blob/main/docs/guide.md
+    about: How to install, how to go back, and what to do if something goes wrong
+  - name: Report a security problem in private
+    url: https://github.com/Yandi9/RT95-Open/security/advisories/new
+    about: For unwanted transmissions, damaged radios and the like

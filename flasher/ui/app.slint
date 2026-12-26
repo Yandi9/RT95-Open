@@ -1,0 +1,746 @@
+import { AboutSlint } from "std-widgets.slint";
+import { C, F } from "theme.slint";
+import { Say, Label, Hair, Btn, Pick, Choice, Options, Cells, Note, Step, Page, Picked, Agree } from "parts.slint";
+import { RadioScreen, Shows } from "radio.slint";
+
+export { Choice }
+export struct CableRow { port: string, what: string }
+
+// A line of facts: what it is, and the value.
+component Fact inherits VerticalLayout {
+    in property <string> name;
+    in property <string> value;
+    vertical-stretch: 0;
+    Hair { }
+    HorizontalLayout {
+        height: 27px;
+        spacing: 10px;
+        Label { text: root.name; width: 78px; vertical-alignment: center; }
+        Text { text: root.value; color: C.ink; font-family: F.text; font-size: 14px; vertical-alignment: center; overflow: elide; horizontal-stretch: 1; }
+    }
+}
+
+// A line of the About page.
+component Credit inherits Rectangle {
+    in property <string> name;
+    in property <string> text;
+    vertical-stretch: 0;
+    accessible-role: AccessibleRole.text;
+    accessible-label: root.name + ": " + root.text;
+    HorizontalLayout {
+        padding: 12px;
+        padding-bottom: 13px;
+        spacing: 14px;
+        Label { text: root.name; width: 84px; font-size: 15px; line-height-factor: 1.25; }
+        Say { text: root.text; }
+    }
+    Hair { y: parent.height - 1px; }
+}
+
+component Tick inherits Rectangle { width: 16px; height: 2px; background: C.ink; }
+component Speck inherits Rectangle { width: 2px; height: 2px; background: C.ink; }
+
+export component App inherits Window {
+    title: "RT95 Flasher";
+    icon: @image-url("../assets/icon.png");
+    preferred-width: 1080px;
+    preferred-height: 684px;
+    min-width: 1060px;
+    min-height: 640px;
+    background: C.sheet;
+    default-font-family: F.text;
+    default-font-size: 15px;
+
+    in property <string> version;
+    // 0 firmware, 1 look and sound, 2 check, 3 update mode, 4 writing, 5 result, 6 only the sounds were saved
+    in-out property <int> page: 0;
+    // 0 RT95-Open, 1 stock, 2 a patch file
+    in property <int> choice: 0;
+    in property <string> built-in-name;
+    in property <string> file-name;
+    in property <string> image-name;
+    in property <bool> image-ok;
+    in property <string> image-error;
+    in property <int> blocks;
+    // First 12 characters of the firmware's SHA-256.
+    in property <string> print;
+    in property <bool> stock-ok;
+    in property <string> stock-note;
+    in property <string> stock-error;
+    in property <[CableRow]> cables;
+    in property <int> cable: -1;
+    in property <bool> checking;
+    in property <bool> checked;
+    in property <string> check-note;
+    in property <string> check-error;
+    in property <string> sound-note;
+    in property <string> sound-error;
+    // -1 not answered, 0 dark, 1 RF CPU, 2 something else
+    in-out property <int> answer: -1;
+    in property <int> done;
+    in property <int> total;
+    in property <bool> hold-on;
+    in property <bool> good;
+    in property <bool> written;
+    in property <string> trouble;
+    in property <string> advice;
+    in property <string> log-path;
+
+    // Look and sound
+    in-out property <int> tab: 0;
+    in property <[Choice]> scenes;
+    in property <[Choice]> tunes;
+    in property <[Choice]> pcviews;
+    in property <[Choice]> transfers;
+    in property <int> scene;
+    in property <int> tune;
+    in property <int> pcview;
+    in property <int> transfer;
+    in property <bool> keys;
+    in property <bool> keep-keys;           // not picked: the radio keeps what it has
+    in property <int> volume;
+    in property <string> tune-note;
+    in property <bool> mute;
+    in property <bool> loading;
+    in property <image> frame;
+    in property <string> now-name;
+    in property <string> now-about;
+    in property <string> now-part;
+    // Why nothing is heard, when that is because of the choices.
+    in property <string> silent;
+    in property <[string]> saved;
+
+    pure callback dots(float, int, int) -> image;
+    callback choose(int);
+    callback choose-stock();
+    callback open-downloads();
+    // The serial number was looked at, and it is one that can take this firmware.
+    in property <bool> serial-ok;
+    callback flip-serial();
+    callback pick-scene(int);
+    callback pick-tune(int);
+    callback pick-pcview(int);
+    callback pick-transfer(int);
+    callback pick-keys(bool);
+    callback pick-volume(int);
+    callback pick-tab(int);
+    callback play();
+    callback flip-mute();
+    callback go(int);
+    callback pick-cable(int);
+    callback check();
+    callback write-it();
+    callback again();
+    callback use-stock();
+    callback quit();
+
+    in-out property <bool> closing: false;   // asked to close while the radio is being checked
+    in property <string> licences-note;
+    callback licences();
+    property <bool> about: false;
+    property <bool> open: root.choice == 0;
+    property <bool> cable-ok: root.cable >= 0 && root.cable < root.cables.length;
+    property <bool> told: root.checked || root.check-error != "";
+    property <string> cable-name: root.cable-ok ? root.cables[root.cable].port : "";
+    property <int> percent: root.total == 0 ? 0 : floor(root.done * 100 / root.total);
+    property <int> step: root.page <= 1 ? root.page + 1 : min(root.page, 4) + (root.open ? 1 : 0);
+    property <length> left: 28px;
+    property <length> main-x: 384px;
+    property <length> side: 156px;
+    // The page in the middle; 9 is "About".
+    property <int> view: root.about ? 9 : root.page;
+    property <length> side-x: root.width - root.side;
+    property <length> main-w: root.side-x - 28px - root.main-x;
+    // The rows of the lists on "Look and sound" use the height there is.
+    property <length> line: clamp(floor((root.strip-y - 300px) / 10px) * 1px, 25px, 36px);
+    property <length> second: max(228px, floor(root.main-w * 0.42 / 1px) * 1px);
+    property <length> strip-y: root.height - 96px;
+    // How much of the strip is yellow: all of it, or as much as is on the radio.
+    property <float> filled: root.page == 4 || (root.page == 5 && !root.good) ? (root.total == 0 ? 0 : root.done / root.total) : 1;
+
+    // The sheet
+    Rectangle { x: 0px; y: 150px; width: 14px; height: 210px; background: C.tint2; }
+    Rectangle { x: 14px; y: 214px; width: root.main-x - 14px - 18px; height: root.strip-y - self.y; background: C.tint1; }
+    Rectangle { x: root.side-x; y: 0px; width: root.side; height: root.strip-y; background: C.dark; }
+    Rectangle { x: root.main-x - 18px; y: root.strip-y - 74px; width: root.side-x - self.x; height: 74px; background: C.tint1; }
+    Rectangle { x: root.side-x; y: root.strip-y - 74px; width: root.side; height: 74px; background: C.dark2; }
+    Image {
+        x: root.main-x - 10px;
+        y: 16px;
+        source: root.dots(1px / 1phx, floor((root.main-w + 18px) / 8px) * 8, 72);
+        width: self.source.width * 1phx;
+        height: self.source.height * 1phx;
+        image-rendering: pixelated;
+    }
+    Tick { x: 0px; y: 34px; }
+    Tick { x: 0px; y: root.strip-y - 24px; }
+    Speck { x: 24px; y: root.strip-y - 24px; }
+    Rectangle { x: 5px; y: 60px; width: 6px; height: 6px; border-radius: 3px; background: C.yellow; border-width: 1px; border-color: C.ink; }
+    Rectangle { x: 5px; y: 70px; width: 6px; height: 6px; border-radius: 3px; background: C.ink; }
+    Rectangle { x: 5px; y: 80px; width: 6px; height: 6px; border-radius: 3px; background: C.ink; }
+
+    // Right: where we are
+    Rectangle {
+        x: root.side-x;
+        y: 0px;
+        width: root.side;
+        height: 158px;
+        background: C.yellow;
+        Label { x: 14px; y: 18px; text: root.page == 4 ? "Written" : root.page == 5 && !root.good ? "Written" : root.page == 6 ? "Saved" : "Step"; }
+        Text {
+            x: 11px;
+            y: 40px;
+            height: 80px;
+            text: root.page == 4 || (root.page == 5 && !root.good) ? root.percent : root.page == 6 ? "OK" : "0" + root.step;
+            color: C.ink;
+            font-family: F.head;
+            font-size: root.percent == 100 && root.page == 4 ? 58px : 76px;
+            font-weight: 500;
+            vertical-alignment: center;
+            letter-spacing: -1px;
+        }
+        Label {
+            x: 14px;
+            y: 126px;
+            text: root.page == 4 || (root.page == 5 && !root.good) ? "percent" : root.page == 6 ? "sounds only" : root.open ? "of 05" : "of 04";
+        }
+    }
+    Rectangle { x: root.side-x - 2px; y: 92px; width: 2px; height: root.strip-y - 92px; background: C.ink; }
+    VerticalLayout {
+        x: root.side-x + 14px;
+        y: 172px;
+        width: root.side - 28px;
+        for s in [
+            { n: 0, t: "Firmware", s: 1 }, { n: 1, t: "Look and sound", s: 2 }, { n: 2, t: "Radio check", s: 3 }, { n: 3, t: "Update mode", s: 4 }, { n: 4, t: "Write", s: 5 },
+        ]: r := Rectangle {
+            property <bool> here: root.page == s.n || (s.n == 4 && root.page == 5);
+            property <bool> past: (root.page > s.n && root.page != 6) || (root.page == 6 && s.n < 3);
+            visible: s.n != 1 || root.open;
+            height: s.n != 1 || root.open ? 36px : 0px;
+            accessible-role: text;
+            accessible-label: "Step " + s.t + (self.here ? ", now" : self.past ? ", done" : "");
+            HorizontalLayout {
+                spacing: 6px;
+                Text { text: s.t; color: r.here || r.past ? C.pale : C.dim; font-family: F.text; font-size: 13px; font-weight: r.here ? 700 : 400; vertical-alignment: center; horizontal-stretch: 1; }
+                VerticalLayout {
+                    alignment: center;
+                    Rectangle { width: 8px; height: 8px; background: r.here ? C.yellow : r.past ? C.pale : transparent; border-width: 1px; border-color: r.here ? C.yellow : r.past ? C.pale : C.dim; }
+                }
+            }
+            Hair { y: parent.height - 1px; background: C.pale.with-alpha(0.25); }
+        }
+    }
+
+    // Left: the radio
+    VerticalLayout {
+        x: root.left;
+        y: 0px;
+        width: 336px;
+        height: root.strip-y;
+        padding-top: 22px;
+        padding-bottom: 14px;
+        HorizontalLayout {
+            height: 26px;
+            Text { text: "RT95 Flasher"; color: C.ink; font-family: F.head; font-size: 24px; font-weight: 700; vertical-alignment: center; }
+            Rectangle { }
+            Text { text: root.version; color: C.ink; font-family: F.head; font-size: 24px; font-weight: 500; vertical-alignment: center; }
+        }
+        Rectangle { height: 8px; }
+        Rectangle { height: 2px; background: C.ink; }
+        HorizontalLayout {
+            height: 24px;
+            Label { text: "The radio's screen"; vertical-alignment: center; }
+            Rectangle { }
+            Label { text: root.page == 1 && root.now-part != "" ? root.now-part : "160 x 128"; vertical-alignment: center; }
+        }
+        Rectangle {
+            height: 272px;
+            background: C.ink;
+            RadioScreen {
+                x: 8px;
+                y: 8px;
+                shows: root.page == 1 ? Shows.frame
+                    : root.page == 2 || root.page == 6 ? Shows.main
+                    : root.page == 3 || (root.page == 5 && !root.good) ? Shows.dark
+                    : root.page == 4 ? Shows.writing
+                    : root.page == 5 && root.open ? Shows.frame
+                    : Shows.name;
+                name: root.choice == 1 ? "LCD V1.41" : root.image-name == "" ? root.built-in-name : root.image-name;
+                stock: root.choice == 1;
+                frame: root.frame;
+                done: root.done;
+                total: root.total;
+                spoken: root.page == 1 || (root.page == 5 && root.good && root.open) ? "The radio's screen plays " + root.now-name : root.page == 3 ? "The radio's screen, completely dark" : "A picture of the radio's screen";
+            }
+        }
+        Rectangle { height: 10px; }
+        if root.page == 1: VerticalLayout {
+            spacing: 3px;
+            alignment: start;
+            Text { text: root.now-name; color: C.ink; font-family: F.text; font-size: 15px; font-weight: 700; overflow: elide; }
+            Say { text: root.now-about; font-size: 14px; }
+            if root.silent != "": Say { text: root.silent; font-size: 14px; }
+            Rectangle { height: 5px; }
+            HorizontalLayout {
+                spacing: 10px;
+                Btn { height: 36px; label: root.loading ? "One moment" : "Play again"; on: !root.loading; go => { root.play(); } }
+                Btn { height: 36px; label: root.mute ? "Sound is off" : "Sound is on"; go => { root.flip-mute(); } }
+                Rectangle { }
+            }
+        }
+        if root.page != 1: Say {
+            font-size: 14px;
+            text: root.page == 0 ? (root.choice == 0 ? "The firmware you chose." : "")
+                : root.page == 2 ? "The radio should be on, as you use it every day."
+                : root.page == 3 ? "The radio's screen should look like this: completely dark."
+                : root.page == 4 ? "This is the progress on the computer. The radio's own screen can stay dark."
+                : root.page == 5 && !root.good ? "The radio's screen can be dark now. That is expected."
+                : root.page == 5 && root.open ? "This is what plays when you turn the radio on."
+                : "";
+        }
+        Rectangle {
+            vertical-stretch: 1;
+            clip: true;
+            if root.page != 1: Image {
+                x: 0px;
+                y: 10px;
+                source: root.dots(1px / 1phx, 336, max(8, floor((parent.height - 20px) / 8px) * 8));
+                width: self.source.width * 1phx;
+                height: self.source.height * 1phx;
+                image-rendering: pixelated;
+            }
+        }
+        if root.page != 1: Fact { name: "Firmware"; value: root.image-name; }
+        if root.page != 1: Fact { name: "Size"; value: root.blocks == 0 ? "Not known yet" : root.blocks + " blocks of 1,024 bytes"; }
+        if root.page != 1: Fact { name: "Cable"; value: root.cable-ok ? root.cable-name + ", " + root.cables[root.cable].what : root.page < 2 ? "Not needed yet" : root.cables.length == 0 ? "Not found" : "Not picked yet"; }
+    }
+
+    // Middle: one thing to do
+    Rectangle {
+        x: root.main-x;
+        y: 0px;
+        width: root.main-w;
+        height: root.strip-y;
+
+        if root.view == 0: Page {
+            padding-top: 22px;
+            padding-bottom: 18px;
+            title: "Firmware";
+            sub: "What goes on the radio?";
+            Hair { }
+            Pick { n: "01"; name: root.built-in-name; about: "New screen, spectrum, search, colors and sounds."; chosen: root.choice == 0; pick => { root.choose(0); } }
+            Pick { n: "02"; name: "Retevis stock LCD V1.41"; about: "The original firmware, and the way back."; chosen: root.choice == 1; pick => { root.choose(1); } }
+            Pick {
+                n: "03";
+                name: root.file-name == "" ? "Another version…" : root.file-name;
+                about: root.file-name == "" ? "Open a newer RT95-Open patch file (.patch.json)." : "From your patch file. Click to open another one.";
+                chosen: root.choice == 2;
+                pick => { root.choose(2); }
+            }
+            Hair { }
+            Agree {
+                name: "The serial number of my radio starts with 2101 or higher";
+                about: "It's on the label. Older radios can be ruined, with no way back. From 2401 on, only one radio was tried so far.";
+                full: root.serial-ok;
+                flip => { root.flip-serial(); }
+            }
+            Hair { }
+            Rectangle { height: 12px; }
+            if root.stock-ok && root.image-error == "": Note { tag: "OK"; text: root.stock-note; }
+            if !root.stock-ok: Note { tag: "Needed"; bad: root.stock-error != ""; text: root.stock-error == "" ? "Retevis's own LCD-NG V1.41: three small downloads, ending in CDD, CDI and spi. Save all three in Downloads and the app finds them." : root.stock-error; }
+            if !root.stock-ok && root.image-error != "": Rectangle { height: 8px; }
+            if root.image-error != "": Note { tag: "Stop"; bad: true; text: root.image-error; }
+            Rectangle { vertical-stretch: 1; }
+            HorizontalLayout {
+                spacing: 12px;
+                if !root.stock-ok: Btn { label: "Download page"; main: true; go => { root.open-downloads(); } }
+                if !root.stock-ok: Btn { label: "Choose the file"; go => { root.choose-stock(); } }
+                Rectangle { }
+                Btn { label: "Next"; main: root.stock-ok; on: root.image-ok && root.serial-ok; go => { root.go(root.open ? 1 : 2); } }
+            }
+        }
+
+        if root.view == 1: Page {
+            padding-top: 22px;
+            padding-bottom: 18px;
+            title: "Look and sound";
+            sub: "Your radio's look and sound";
+            rule: false;
+            HorizontalLayout {
+                spacing: 0px;
+                for t[i] in ["When it starts", "With a computer"]: Rectangle {
+                    property <bool> chosen: root.tab == i;
+                    height: 46px;
+                    horizontal-stretch: 1;
+                    preferred-width: 100px;
+                    accessible-role: AccessibleRole.tab;
+                    accessible-label: t;
+                    accessible-item-selected: self.chosen;
+                    accessible-item-selectable: true;
+                    accessible-action-default => { root.pick-tab(i); }
+                    Rectangle { y: 0px; height: 8px; background: parent.chosen ? C.ink : C.tint3; }
+                    Text { x: 0px; y: 8px; height: 38px; text: t; color: C.ink; font-family: F.head; font-size: 22px; font-weight: parent.chosen ? 700 : 500; vertical-alignment: center; }
+                    fs := FocusScope {
+                        key-pressed(e) => {
+                            if e.text == Key.Return || e.text == Key.Space { root.pick-tab(i); return accept; }
+                            reject
+                        }
+                    }
+                    TouchArea { mouse-cursor: pointer; clicked => { root.pick-tab(i); } }
+                    if fs.has-focus: Rectangle { x: -4px; y: 11px; width: parent.width; height: 34px; border-width: 2px; border-color: C.ink; }
+                }
+            }
+            HorizontalLayout {
+                spacing: 16px;
+                if root.tab == 0: VerticalLayout {
+                    width: root.main-w - root.second - 16px;
+                    alignment: start;
+                    Label { text: "Animation"; height: 22px; vertical-alignment: center; }
+                    Hair { }
+                    Options { tall: root.line; label: "Start-up animation"; rows: root.scenes; current: root.scene; pick(i) => { root.pick-scene(i); } }
+                    Hair { }
+                }
+                if root.tab == 0: VerticalLayout {
+                    width: root.second;
+                    alignment: start;
+                    Label { text: "Sound"; height: 22px; vertical-alignment: center; }
+                    Hair { }
+                    Options { tall: root.line; label: "Start-up sound"; rows: root.tunes; current: root.tune; pick(i) => { root.pick-tune(i); } }
+                    Hair { }
+                    Rectangle { height: 8px; }
+                    Say { font-size: 13px; text: root.tune-note != "" ? root.tune-note : "The animation and the tune are part of the firmware, so they come with the flash."; }
+                }
+                if root.tab == 1: VerticalLayout {
+                    width: root.main-w - root.second - 16px;
+                    alignment: start;
+                    Label { text: "Animation"; height: 22px; vertical-alignment: center; }
+                    Hair { }
+                    Options { tall: root.line; label: "Animation while a computer reads or writes the radio"; rows: root.pcviews; current: root.pcview; pick(i) => { root.pick-pcview(i); } }
+                    Hair { }
+                    Rectangle { height: 8px; }
+                    Say { font-size: 13px; text: "You see it when CHIRP or another program reads the radio, and then when it writes to it."; }
+                }
+                if root.tab == 1: VerticalLayout {
+                    width: root.second;
+                    alignment: start;
+                    Label { text: "Sound"; height: 22px; vertical-alignment: center; }
+                    Hair { }
+                    Options { tall: root.line; label: "Transfer sound"; rows: root.transfers; current: root.transfer; pick(i) => { root.pick-transfer(i); } }
+                    Hair { }
+                    Rectangle { height: 8px; }
+                    Say { font-size: 13px; text: "The animation comes with the flash. The sound is a setting, and is saved in the next step."; }
+                }
+            }
+            Rectangle { vertical-stretch: 1; }
+            Hair { }
+            HorizontalLayout {
+                height: 48px;
+                spacing: 12px;
+                VerticalLayout {
+                    alignment: center;
+                    Label { text: "Key beeps"; font-size: 13px; }
+                    if root.keep-keys: Text { text: "as on the radio"; color: C.ink; font-family: F.text; font-size: 12px; }
+                }
+                VerticalLayout { alignment: center; Cells { label: "Key beeps"; cell: 38px; names: ["On", "Off"]; current: root.keep-keys ? -1 : root.keys ? 0 : 1; pick(i) => { root.pick-keys(i == 0); } } }
+                Rectangle { }
+                VerticalLayout {
+                    alignment: center;
+                    Label { text: "Volume"; font-size: 13px; }
+                    Text { text: root.volume < 0 ? "as on the radio" : root.volume == 0 ? "0: all silent" : "0 is silent"; color: C.ink; font-family: F.text; font-size: 12px; }
+                }
+                VerticalLayout { alignment: center; Cells { label: "Volume of all these sounds, 0 is silent"; cell: 30px; names: ["0", "1", "2", "3", "4", "5"]; current: root.volume; pick(i) => { root.pick-volume(i); } } }
+            }
+            Hair { }
+            Rectangle { height: 12px; }
+            HorizontalLayout {
+                Btn { label: "Back"; go => { root.go(0); } }
+                Rectangle { }
+                Btn { label: "Next"; main: true; on: root.image-ok; go => { root.go(2); } }
+            }
+        }
+
+        if root.view == 2: Page {
+            padding-top: 22px;
+            padding-bottom: 18px;
+            title: "Radio check";
+            sub: "Turn the radio on and plug in its cable";
+            Say {
+                text: root.open ? "The app reads the model and saves your sound choices. The animations and the start-up tune need a flash, the rest does not."
+                    : "This only reads the model, so it can't change anything.";
+            }
+            Rectangle { height: 10px; }
+            Label { text: "Cable"; height: 22px; vertical-alignment: center; }
+            Hair { }
+            if root.cables.length == 0: Rectangle { height: 10px; }
+            if root.cables.length == 0: Note { tag: "Missing"; text: "Plug in the programming cable. It shows up here by itself."; }
+            if root.cables.length > 0: list := Flickable {
+                // Half a row shows that there is more below. With results under it, the list gets smaller and keeps the chosen one in sight.
+                property <length> room: !root.told ? 147px : root.height < 730px ? 84px : 126px;
+                height: min(self.room, root.cables.length * 42px);
+                content-height: root.cables.length * 42px;
+                content-y: root.told ? -max(0px, min(root.cables.length * 42px - self.height, (root.cable + 1) * 42px - self.height)) : 0px;
+                for c[i] in root.cables: Pick {
+                    y: i * 42px;
+                    width: parent.width;
+                    height: 42px;
+                    n: (i < 9 ? "0" : "") + (i + 1);
+                    name: c.port + "   " + c.what;
+                    chosen: root.cable == i;
+                    last: i + 1 == root.cables.length;
+                    on: !root.checking;
+                    pick => { root.pick-cable(i); }
+                }
+            }
+            if root.cables.length > 0: Hair { }
+            Rectangle { height: 12px; }
+            if root.checking: Note { tag: "Wait"; text: root.closing ? "The window closes when the radio is done." : root.open ? "Asking the radio for its model and its sounds. This can take 20 seconds." : "Asking the radio for its model. This can take 15 seconds."; }
+            if !root.checking && root.check-note != "": Note { tag: "Radio"; text: root.check-note; }
+            if !root.checking && root.check-error != "": Note { tag: "Stop"; bad: true; text: root.check-error; }
+            if !root.checking && (root.sound-note != "" || root.sound-error != ""): Rectangle { height: 6px; }
+            if !root.checking && root.sound-note != "": Note { tag: "Sounds"; text: root.sound-note; }
+            if !root.checking && root.sound-error != "": Note { tag: "Sounds"; bad: true; text: root.sound-error; }
+            Rectangle { vertical-stretch: 1; }
+            if root.open && !root.checked: Say { font-size: 13px; text: "If you skip the check, your sound choices are not saved."; horizontal-alignment: right; }
+            if root.checked && root.open && root.sound-error == "": HorizontalLayout {
+                alignment: end;
+                Btn { height: 30px; quiet: true; label: "Only change the sounds, don't flash"; go => { root.go(6); } }
+            }
+            Rectangle { height: 16px; }
+            HorizontalLayout {
+                spacing: 12px;
+                Btn { label: "Back"; on: !root.checking; go => { root.go(root.open ? 1 : 0); } }
+                Rectangle { }
+                if !root.checked: Btn { label: "Skip"; on: !root.checking && root.cable-ok; go => { root.go(3); } }
+                if !root.checked: Btn { label: "Check the radio"; main: true; on: !root.checking && root.cable-ok; go => { root.check(); } }
+                if root.checked && root.sound-error != "": Btn { label: "Check again"; on: root.cable-ok; go => { root.check(); } }
+                if root.checked: Btn { label: "Next: update mode"; main: true; on: root.cable-ok; go => { root.go(3); } }
+            }
+        }
+
+        if root.view == 3: Page {
+            padding-top: 22px;
+            padding-bottom: 18px;
+            title: "Update mode";
+            sub: "Put the radio in update mode";
+            Hair { }
+            Rectangle { height: 10px; }
+            Step { n: "01"; text: "Unplug the radio's power. The power button is not enough."; }
+            Rectangle { height: 6px; }
+            Step { n: "02"; text: "Hold P1 and push the big knob in. Keep holding both."; }
+            Rectangle { height: 6px; }
+            Step { n: "03"; text: "Plug the power back in, wait two seconds, then let go."; }
+            Rectangle { height: 16px; }
+            Text { text: "What does the radio's screen show now?"; color: C.ink; font-family: F.head; font-size: 22px; font-weight: 500; height: 34px; vertical-alignment: center; }
+            Hair { }
+            Pick { n: "A"; name: "Nothing. It's completely dark."; chosen: root.answer == 0; pick => { root.answer = 0; } }
+            Pick { n: "B"; name: "UPDATE THE RF CPU"; chosen: root.answer == 1; pick => { root.answer = 1; } }
+            Pick { n: "C"; name: "Something else"; chosen: root.answer == 2; pick => { root.answer = 2; } }
+            Hair { }
+            Rectangle { height: 10px; }
+            if root.answer == 1: Note { tag: "Stop"; bad: true; text: "That was P3, which is for the main board. Unplug the power and start again with P1."; }
+            if root.answer == 2: Note { tag: "Again"; text: "Then it is not in update mode. Unplug the power, and hold both keys before you plug it back in."; }
+            if root.answer == 0 && !root.cable-ok: Note { tag: "Missing"; text: "The cable is gone. Plug it back in, or go back and pick it."; }
+            Rectangle { vertical-stretch: 1; }
+            HorizontalLayout {
+                spacing: 12px;
+                Btn { label: "Back"; go => { root.go(2); } }
+                Rectangle { }
+                Btn { label: "Write " + root.image-name; main: true; limit: root.main-w - 120px; on: root.answer == 0 && root.cable-ok && root.image-ok; go => { root.write-it(); } }
+            }
+        }
+
+        if root.view == 4: Page {
+            padding-top: 22px;
+            padding-bottom: 18px;
+            title: "Writing";
+            sub: root.image-name;
+            Hair { }
+            HorizontalLayout {
+                height: 104px;
+                spacing: 14px;
+                alignment: start;
+                Text { text: root.done; color: C.ink; font-family: F.head; font-size: 76px; font-weight: 500; vertical-alignment: center; letter-spacing: -1px; }
+                VerticalLayout {
+                    alignment: center;
+                    Label { text: root.done == 0 ? "Waiting for the radio" : "blocks written"; font-size: 14px; }
+                    Say { text: "of " + root.total; }
+                }
+            }
+            // One square for each block.
+            Rectangle {
+                accessible-role: progress-indicator;
+                accessible-label: "Blocks written";
+                accessible-value-minimum: 0;
+                accessible-value-maximum: root.total;
+                accessible-value: root.done;
+                property <int> across: max(1, floor((self.width + 5px) / 17px));
+                height: ceil(root.total / self.across) * 17px - 5px;
+                for i in root.total: Rectangle {
+                    x: round(mod(i, parent.across) * (parent.width - 12px) / max(1, parent.across - 1) / 1px) * 1px;
+                    y: floor(i / parent.across) * 17px;
+                    width: 12px;
+                    height: 12px;
+                    background: i < root.done ? C.ink : transparent;
+                    border-width: 1px;
+                    border-color: i < root.done ? C.ink : C.off;
+                }
+            }
+            Rectangle { height: 16px; }
+            Hair { }
+            Rectangle { height: 14px; }
+            Say { text: "Leave the radio, its power and the cable alone. It takes about 20 seconds."; }
+            Rectangle { height: 14px; }
+            if root.hold-on: Note { tag: "Wait"; text: "The window stays open until the radio is finished."; }
+            Rectangle { vertical-stretch: 1; }
+        }
+
+        if root.view == 5 && root.good: Page {
+            padding-top: 22px;
+            padding-bottom: 18px;
+            title: "Done";
+            sub: root.image-name + " is on the radio";
+            Note { tag: "OK"; text: "The radio accepted all " + root.total + " blocks."; }
+            Rectangle { height: 16px; }
+            Step { n: "01"; text: "Unplug the radio's power, plug it back in and turn it on, holding no keys."; }
+            Rectangle { height: 8px; }
+            Step { n: "02"; text: root.choice == 1 ? "The original screen comes up with your channels." : "The start-up animation plays, then the new screen comes up with your channels."; }
+            Rectangle { height: 8px; }
+            Step { n: "03"; text: "Before you transmit, check the frequency and the power on a dummy load."; }
+            Rectangle { height: 16px; }
+            Hair { }
+            Rectangle { height: 12px; }
+            Say { text: root.choice == 1 ? "Dark or frozen? Come back here and write it once more. Update mode still works even when the radio doesn't start." : "Dark or frozen? Come back here, choose the stock firmware and write that. Update mode still works even when the radio doesn't start."; }
+            Rectangle { vertical-stretch: 1; }
+            HorizontalLayout {
+                Btn { label: "Start over"; go => { root.again(); } }
+                Rectangle { }
+                Btn { label: "Close"; main: true; go => { root.quit(); } }
+            }
+        }
+
+        if root.view == 5 && !root.good: Page {
+            padding-top: 22px;
+            padding-bottom: 18px;
+            title: root.written ? "Stopped" : "Not written";
+            sub: root.written ? "It stopped part way" : "Nothing was written";
+            Note { tag: "Stop"; bad: true; text: root.trouble; }
+            Rectangle { height: 14px; }
+            Say { text: root.advice; }
+            if root.written: Rectangle { height: 10px; }
+            if root.written: Say { text: "The radio won't start until one firmware is written completely. Its update mode still works, so this can be fixed right here: try again, or write the stock firmware."; }
+            Rectangle { height: 14px; }
+            Hair { }
+            Rectangle { height: 10px; }
+            Say { font-size: 13px; text: root.log-path == "" ? "" : "Details are in " + root.log-path; }
+            Rectangle { vertical-stretch: 1; }
+            HorizontalLayout {
+                spacing: 12px;
+                if root.choice != 1: Btn { label: "Write stock instead"; go => { root.use-stock(); } }
+                Rectangle { }
+                Btn { label: "Try again"; main: true; go => { root.go(3); } }
+            }
+        }
+
+        if root.view == 6: Page {
+            padding-top: 22px;
+            padding-bottom: 18px;
+            title: "Saved";
+            sub: "The sounds on the radio now";
+            Hair { }
+            for r[i] in ["Start-up sound", "Transfer sound", "Key beeps", "Volume"]: VerticalLayout {
+                HorizontalLayout {
+                    height: 40px;
+                    padding-left: 12px;
+                    padding-right: 14px;
+                    spacing: 14px;
+                    Label { text: "0" + (i + 1) + "."; width: 26px; font-size: 15px; vertical-alignment: center; }
+                    Label { text: r; width: 160px; font-size: 15px; vertical-alignment: center; }
+                    Say { text: i < root.saved.length ? root.saved[i] : ""; vertical-alignment: center; horizontal-stretch: 1; }
+                }
+                Hair { }
+            }
+            Rectangle { height: 14px; }
+            Say { text: "They work with RT95-Open on the radio. Nothing was flashed, so the animations and the start-up tune are the ones it had."; }
+            Rectangle { vertical-stretch: 1; }
+            HorizontalLayout {
+                Btn { label: "Go on to flash"; go => { root.go(3); } }
+                Rectangle { }
+                Btn { label: "Close"; main: true; go => { root.quit(); } }
+            }
+        }
+    
+        if root.view == 9: Page {
+            padding-top: 22px;
+            padding-bottom: 18px;
+            title: "About";
+            sub: "RT95 Flasher " + root.version;
+            Hair { }
+            Credit { name: "Protocol"; text: "How to talk to the radio was learned from the notes of MM9PDY: Codeplug Studio and mm9pdy-firmware. Thank you."; }
+            Credit { name: "Fonts"; text: "Oxanium, Archivo and Barlow, SIL Open Font License 1.1."; }
+            Credit { name: "Retevis"; text: "This app is not from Retevis. The original firmware stays theirs."; }
+            HorizontalLayout {
+                padding-left: 12px;
+                padding-top: 6px;
+                spacing: 14px;
+                Label { text: "Made with"; width: 84px; font-size: 15px; height: 60px; vertical-alignment: center; }
+                AboutSlint { width: 128px; height: 96px; }
+                Rectangle { }
+            }
+            Rectangle { vertical-stretch: 1; }
+            if root.licences-note != "": Say { font-size: 13px; text: root.licences-note; }
+            if root.licences-note != "": Rectangle { height: 10px; }
+            HorizontalLayout {
+                Btn { label: "Show all licences"; go => { root.licences(); } }
+                Rectangle { }
+                Btn { label: "Close"; main: true; go => { root.about = false; } }
+            }
+        }
+    }
+
+    // Bottom: the fingerprint of what goes on the radio. While writing, the yellow is what is on it already.
+    Rectangle {
+        y: root.strip-y;
+        width: root.width;
+        height: 96px;
+        background: C.tint2;
+        Rectangle { x: root.side-x; width: root.side; background: C.tint3; }
+        Rectangle {
+            x: 0px;
+            width: root.width * root.filled;
+            clip: true;
+            Rectangle { x: 0px; width: root.width; background: C.yellow; }
+            Rectangle { x: root.side-x; width: root.side; background: C.yellow2; }
+            Rectangle { x: parent.width - 2px; width: 2px; background: C.ink; visible: root.filled > 0 && root.filled < 1; }
+        }
+        Tick { x: 0px; y: 16px; }
+        Tick { x: 0px; y: 66px; }
+        Speck { x: root.main-x - 16px; y: 16px; }
+        Speck { x: root.main-x - 16px; y: 66px; }
+        Label { x: root.left; y: 12px; text: "Fingerprint"; }
+        Text {
+            x: root.left;
+            y: 30px;
+            text: root.print == "" ? "None yet" : root.print;
+            color: C.ink;
+            font-family: F.head;
+            font-size: 28px;
+            font-weight: 500;
+        }
+        // What was picked. The stock firmware and a patch file have nothing to pick.
+        if root.print != "" && root.open: Picked { x: root.main-x; width: root.main-w / 2 - 12px; part: "When it starts"; picture: root.scenes[root.scene].name; sound: root.tunes[root.tune].name; }
+        if root.print != "" && root.open: Picked { x: root.main-x + root.main-w / 2; width: root.main-w / 2 - 12px; part: "With a computer"; picture: root.pcviews[root.pcview].name; sound: root.transfers[root.transfer].name; }
+        if root.print != "" && !root.open: Picked { x: root.main-x; width: root.main-w - 12px; part: "Goes on the radio"; picture: root.image-name; }
+        Say {
+            x: root.main-x;
+            y: 12px;
+            width: root.main-w - 100px;
+            font-size: 14px;
+            visible: root.print == "";
+            text: "The fingerprint of the firmware shows up here when it is ready to write.";
+        }
+        Label { x: root.side-x + 14px; y: 12px; text: "Blocks"; }
+        Text { x: root.side-x + 13px; y: 30px; text: root.blocks == 0 ? "0" : root.blocks; color: C.ink; font-family: F.head; font-size: 28px; font-weight: 500; }
+        Text { x: root.left; y: 75px; text: "Made with Slint.  Radio protocol notes: MM9PDY (Codeplug Studio).  Fonts: Oxanium, Archivo, Barlow."; color: C.ink; font-family: F.text; font-size: 12px; }
+        Btn { x: root.side-x + 10px; y: 68px; width: self.min-width; height: 24px; quiet: true; on: root.page != 4; label: "About"; go => { root.about = !root.about; } }
+    }
+}

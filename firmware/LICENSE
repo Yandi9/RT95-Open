@@ -1,0 +1,19 @@
+fw/ (except fw/fonts.h), tools/, tests/emu.py, tests/test_radio.py, tests/test_sweep.py, tests/test_call.py, tests/test_stack.py, tests/test_power.py and tests/test_variants.py: MIT License
+fw/fonts.h: SIL Open Font License 1.1, made from Barlow Semi Condensed, Copyright 2017 The Barlow Project Authors (https://github.com/jpt/barlow); text in fw/OFL.txt
+chirp/, tests/test_chirp.py, tests/test_link.py, tests/test_screen.py, tests/test_sound.py and tests/pclink.py: GNU General Public License v3.0 or later; text in ../LICENSES/GPL-3.0-or-later.txt
+
+MIT License
+
+Copyright (c) 2026 RT95-Open contributors
+
+Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation
+files (the "Software"), to deal in the Software without restriction, including without limitation the rights to use, copy,
+modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to permit persons to whom the
+Software is furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES
+OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE
+LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN
+CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.

@@ -1,0 +1,115 @@
+import { C, F } from "theme.slint";
+
+component T inherits Text {
+    color: #e9edef;
+    font-family: F.radio;
+    font-weight: 600;
+}
+
+// One dot of the radio's 160 x 128 screen is two pixels here.
+component Dot inherits Rectangle {
+    in property <float> px;
+    in property <float> py;
+    in property <float> w: 1;
+    in property <float> h: 1;
+    x: round(root.px) * 2px;
+    y: round(root.py) * 2px;
+    width: root.w * 2px;
+    height: root.h * 2px;
+}
+
+component Wave inherits Rectangle {
+    in property <float> r;
+    in property <color> tint;
+    width: 320px;
+    height: 256px;
+    for i in 25: Dot {
+        px: 79 + root.r * cos(200deg + i * 5.8333deg);
+        py: 104 + root.r * sin(200deg + i * 5.8333deg);
+        w: 2;
+        h: 2;
+        background: root.tint;
+    }
+}
+
+component Antenna inherits Rectangle {
+    width: 320px;
+    height: 256px;
+    Dot { px: 78; py: 98; w: 4; h: 4; background: #c5cbce; }
+    Dot { px: 79; py: 102; w: 2; h: 14; background: #7f8b94; }
+    Dot { px: 74; py: 116; w: 12; h: 2; background: #7f8b94; }
+}
+
+component Key inherits Rectangle {
+    in property <string> text;
+    in property <bool> right;
+    width: 320px;
+    height: 22px;
+    Rectangle { x: root.right ? 316px : 0px; width: 4px; height: 18px; background: #c5cbce; }
+    T { x: root.right ? 316px - self.width - 4px : 8px; text: root.text; color: #7f8b94; font-size: 17px; }
+}
+
+export enum Shows { name, frame, main, dark, writing }
+
+// What the radio's own screen shows, or should show, at this point.
+export component RadioScreen inherits Rectangle {
+    in property <Shows> shows;
+    in property <string> name;
+    in property <image> frame;
+    in property <int> done;
+    in property <int> total;
+    in property <bool> stock;
+    in property <string> spoken;
+    property <int> beat: 0;
+    property <int> percent: root.total == 0 ? 0 : floor(root.done * 100 / root.total);
+    width: 320px;
+    height: 256px;
+    background: black;
+    clip: true;
+    accessible-role: image;
+    accessible-label: root.spoken;
+    Timer { interval: 160ms; running: root.shows == Shows.writing; triggered => { root.beat = mod(root.beat + 1, 6); } }
+
+    if root.shows == Shows.frame: Image {
+        width: 320px;
+        height: 256px;
+        source: root.frame;
+        image-fit: fill;
+        image-rendering: pixelated;
+    }
+    if root.shows == Shows.name: Rectangle {
+        T { y: 80px; x: 8px; width: parent.width - 16px; horizontal-alignment: center; text: root.name; color: white; font-size: root.name.character-count > 24 ? 22px : 34px; overflow: elide; }
+        T { y: 126px; width: parent.width; horizontal-alignment: center; text: root.stock ? "RETEVIS STOCK FIRMWARE" : "FOR THE RETEVIS RT95 VOX"; color: #7f8b94; font-size: 17px; }
+        Antenna { }
+        Wave { r: 14; tint: #c5cbce; }
+    }
+    if root.shows == Shows.main: Rectangle {
+        Rectangle { x: 6px; y: 6px; width: 36px; height: 22px; border-radius: 5px; background: #333; T { text: "RX"; font-size: 17px; } }
+        T { x: 50px; y: 6px; text: "HIGH  25K"; color: #7f8b94; font-size: 17px; }
+        T { x: 320px - self.width - 8px; y: 6px; text: "13.8V"; color: #7f8b94; font-size: 17px; }
+        Key { y: 34px; text: "A/B"; }
+        Key { y: 34px; text: "VOX"; right: true; }
+        T { y: 58px; width: parent.width; horizontal-alignment: center; text: "146.520"; color: white; font-size: 52px; }
+        for i in 9: Rectangle { x: 8px + i * 34px; y: 124px; width: 30px; height: 8px; background: i < 3 ? #c5cbce : #333; }
+        Key { y: 142px; text: "V/M"; }
+        Key { y: 142px; text: "SQL"; right: true; }
+        Rectangle { x: 6px; y: 168px; width: 308px; height: 50px; border-radius: 8px; background: #171b20; T { x: 12px; text: "446.000"; color: white; font-size: 28px; } }
+        Key { y: 228px; text: "MON"; }
+        Key { y: 228px; text: "VOL"; right: true; }
+    }
+    if root.shows == Shows.writing: Rectangle {
+        HorizontalLayout {
+            y: 26px;
+            height: 72px;
+            alignment: center;
+            spacing: 4px;
+            T { text: root.percent; color: white; font-size: 60px; vertical-alignment: bottom; }
+            T { text: "%"; color: white; font-size: 28px; vertical-alignment: bottom; }
+        }
+        T { y: 108px; width: parent.width; horizontal-alignment: center; text: root.done == 0 ? "CONNECTING" : "WRITING"; color: #7f8b94; font-size: 22px; }
+        Antenna { }
+        for k in 3: Wave { r: 12 + 10 * k; tint: #ffae1f.with-alpha(mod(5 - root.beat, 6) == k ? 1.0 : mod(6 - root.beat, 6) == k ? 0.5 : 0.18); }
+        Rectangle { x: 16px; y: 243px; width: 288px; height: 7px; background: #333; }
+        Rectangle { x: 16px; y: 243px; width: 288px * (root.total == 0 ? 0 : root.done / root.total); height: 7px; background: #ffae1f; }
+    }
+}
