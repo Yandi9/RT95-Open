@@ -1,0 +1,48 @@
+name: Defender check
+
+# Scans the program with Microsoft Defender, first as a file and then while it runs.
+on:
+  workflow_dispatch:
+  push:
+    branches: [defender-check]
+
+permissions:
+  contents: read
+
+jobs:
+  scan:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Defender with its newest definitions and cloud protection
+        shell: powershell
+        run: |
+          try { Set-MpPreference -MAPSReporting Advanced -SubmitSamplesConsent SendSafeSamples -DisableRealtimeMonitoring $false -DisableBehaviorMonitoring $false -DisableIOAVProtection $false } catch { "settings: $_" }
+          Get-MpPreference | Select-Object -ExpandProperty ExclusionPath | ForEach-Object { try { Remove-MpPreference -ExclusionPath $_ } catch { "exclusion: $_" } }
+          $mp = "$env:ProgramFiles\Windows Defender\MpCmdRun.exe"
+          & $mp -SignatureUpdate
+          & $mp -ValidateMapsConnection
+          Get-MpComputerStatus | Format-List AMRunningMode, AntivirusEnabled, RealTimeProtectionEnabled, BehaviorMonitorEnabled, AntivirusSignatureVersion, AntivirusSignatureLastUpdated
+          exit 0
+      - name: Scan the file
+        shell: powershell
+        run: |
+          $dir = "$env:USERPROFILE\Downloads"; New-Item -ItemType Directory -Force $dir | Out-Null
+          Copy-Item download\RT95-Flasher.exe $dir
+          Get-FileHash "$dir\RT95-Flasher.exe" | Format-List
+          & "$env:ProgramFiles\Windows Defender\MpCmdRun.exe" -Scan -ScanType 3 -File "$dir\RT95-Flasher.exe" -DisableRemediation
+          "exit code $LASTEXITCODE (0 clean, 2 found something)"
+          exit 0
+      - name: Run it for a minute
+        shell: powershell
+        run: |
+          $p = Start-Process "$env:USERPROFILE\Downloads\RT95-Flasher.exe" -PassThru
+          foreach ($i in 1..6) { Start-Sleep 10; "after $($i*10) s: running = $(-not $p.HasExited), file there = $(Test-Path "$env:USERPROFILE\Downloads\RT95-Flasher.exe")" }
+          if (-not $p.HasExited) { $p.Kill() }
+          exit 0
+      - name: What Defender found
+        shell: powershell
+        run: |
+          "threats:"; Get-MpThreat | Format-List ThreatName, SeverityID, IsActive, Resources
+          "detections:"; Get-MpThreatDetection | Format-List *
+          exit 0
