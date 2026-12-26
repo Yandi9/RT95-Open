@@ -1,9 +1,9 @@
 # Download
 
 > [!CAUTION]
-> **Please don't install 0.7.0 right now (26 December 2026).** On the first real radio it was tried on, the screen stayed black afterwards. The reason isn't known yet. Microsoft Defender also removed the app on that computer. This page will say when it is safe again.
+> **Please don't install RT95-Open or use the app right now (26 December 2026).** The first real radio that 0.7.0 was written to has had a black screen since then. Writing 0.6.0 and then Retevis's own firmware worked without errors, but **the radio still doesn't start**. The cause isn't known yet. Microsoft Defender also removed the app on that computer. This page will say when it is safe again.
 >
-> **Already flashed it, and the screen is black?** Unplug the radio's power for 10 seconds, plug it back in and switch it on without holding a button. Still black? Put it back in [update mode](../docs/guide.md#if-something-goes-wrong) and write Retevis's stock firmware. Don't switch off your antivirus for this app.
+> **Did you already flash it?** If your radio works, leave it as it is. If it doesn't, please [tell us](../../../issues/new/choose) what you see before you write anything else to it. Don't switch off your antivirus for this app.
 
 | File | For |
 |---|---|
