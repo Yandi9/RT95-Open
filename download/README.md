@@ -15,8 +15,8 @@ Open PowerShell in your download folder, run the line below, and compare it with
     Get-FileHash RT95-Flasher.exe
 
 ```
-a9b614169274e5cce3ea69fd8ad8c2a555c8e81ff884b070c08e717f531172a3  RT95-Flasher.exe
+e72de8ff2d42ff2792ce48eb226aa6bb84a3b6e5a38fca01b5225e3d7dab0364  RT95-Flasher.exe
 2e3d5214e4e6c8a0b759c32b7352bd30599a35e6bd71c28c18249921d45348e7  rt95-open-0.7.0.patch.json
 ```
 
-The app is version 1.2.0 with RT95-Open 0.7.0. It is not signed, so Windows may ask before it starts it: **More info > Run anyway**. By downloading you accept the [licence](../LICENSE) and the [disclaimer](../DISCLAIMER.md).
+The app is version 1.2.0 with RT95-Open 0.7.0, built from the source in this repository. GitHub builds and tests the same source on every change: see [Actions](../../../actions). It is not signed, so Windows may ask before it starts it: **More info > Run anyway**. By downloading you accept the [licence](../LICENSE) and the [disclaimer](../DISCLAIMER.md).

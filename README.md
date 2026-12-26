@@ -77,7 +77,7 @@ Almost everything else works as before. Three differences: with zones on, the DI
 | | |
 |---|---|
 | **Radio** | Retevis RT95 **VOX** |
-| **Serial number** | Starts with **2101 or higher**. It's on the label. Retevis lists its firmware for radios from 2021 to 2023. From 2024 on, one radio was tried so far, and it works. |
+| **Serial number** | Starts with **2101 or higher**. It's on the label. Retevis lists its firmware for radios from 2021 to 2023. From 2024 on, one radio was tried so far: it starts and receives. |
 | **Versions** | LCD CPU **V1.11** and RF CPU **V1.11** ([how to look](docs/guide.md#is-my-radio-supported)) |
 | **Computer** | Windows 10 or 11, and the RT95 programming cable |
 
