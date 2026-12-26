@@ -2,8 +2,12 @@
   <img src="docs/images/banner.png" alt="RT95-Open, free firmware for the Retevis RT95 VOX, with three of its screens" width="100%">
 </p>
 
+> [!CAUTION]
+> **Please don't install 0.7.0 right now (26 December 2026).** On the first real radio it was tried on, the screen stayed black afterwards. The reason isn't known yet. Microsoft Defender also removed the app on that computer. This page will say when it is safe again.
+>
+> **Already flashed it, and the screen is black?** Unplug the radio's power for 10 seconds, plug it back in and switch it on without holding a button. Still black? Put it back in [update mode](docs/guide.md#if-something-goes-wrong) and write Retevis's stock firmware. Don't switch off your antivirus for this app.
+
 <p align="center">
-  <a href="../../raw/main/download/RT95-Flasher.exe"><img src="https://img.shields.io/badge/Download_for_Windows-dc9a00?style=for-the-badge&labelColor=26282a" alt="Download for Windows"></a>
   <a href="docs/guide.md"><img src="https://img.shields.io/badge/Read_the_guide-3b3e41?style=for-the-badge" alt="Read the guide"></a>
 </p>
 
